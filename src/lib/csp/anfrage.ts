@@ -6,7 +6,9 @@ import { LIEFERANTEN, type Lieferant } from "./profile";
 
 /** Gemeinsame Prüfung für die Import-Endpunkte: angemeldeter Mitarbeiter + gültige Datei. */
 export async function importAnfrageLesen(request: Request) {
-  const sitzung = await getAuth().api.getSession({ headers: await headers() });
+  // Erst die Anfrage lesen, dann die Anmeldung erzeugen (sonst greift der Build auf die Datenbank zu).
+  const kopf = await headers();
+  const sitzung = await getAuth().api.getSession({ headers: kopf });
   if (!sitzung || !darfBereich(sitzung.user, "intern")) return { fehler: Response.json({ fehler: "Nicht angemeldet." }, { status: 401 }) } as const;
 
   if (Number(request.headers.get("content-length") ?? 0) > MAX_DATEIGROESSE + 64 * 1024) {

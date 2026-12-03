@@ -110,6 +110,7 @@ Beim Start spielt der Container ausstehende Migrationen selbst ein. Es darf imme
 - **Nach Schema-Änderungen** `npm run db:migrate` ausführen und den Entwicklungsserver neu starten. Die Anmeldung (Better Auth) wird beim ersten Zugriff erzeugt und im Entwicklungsserver zwischengespeichert; Änderungen an `src/lib/auth.ts` greifen erst nach einem Neustart.
 - **Neue Felder am Benutzer** müssen in `src/lib/auth.ts` unter `user.additionalFields` stehen, sonst speichert Better Auth sie nicht.
 - **Veraltete Darstellung im Entwicklungsserver:** Server stoppen, Ordner `.next` löschen (`cmd /c rmdir /s /q .next`), neu starten.
+- **Der Build muss ohne `.env` und ohne Datenbank laufen** (so baut Coolify). Deshalb gilt: erst `requireMitarbeiter()`/`requireKunde()` bzw. `await headers()`, danach `getDb()` oder `getAuth()`. Prüfen lässt sich das, indem man `.env` kurz umbenennt und `npm run build` startet.
 - **Seiten mit Daten brauchen eine Suspense-Grenze.** Jeder Zugriff auf Sitzung, Datenbank, Adresse oder aktuelle Uhrzeit gehört in eine Komponente unterhalb von `<Suspense>`; die vorhandenen Seiten zeigen das Muster.
 - **Formulare, die per JavaScript abschicken**, haben `method="post"`. So landen Passwörter nie in der Adresszeile, falls jemand vor dem vollständigen Laden absendet.
 - **Warum libsql und nicht better-sqlite3:** Für Node 26 gibt es better-sqlite3 unter Windows nicht fertig gebaut.

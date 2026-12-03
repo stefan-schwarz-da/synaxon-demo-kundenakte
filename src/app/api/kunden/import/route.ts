@@ -10,7 +10,9 @@ import { darfBereich } from "@/lib/rollen";
 // Kundenliste aus Excel/CSV: neue Kunden anlegen, vorhandene (gleiche
 // Kundennummer) mit den gefüllten Feldern der Datei aktualisieren.
 export async function POST(request: Request) {
-  const sitzung = await getAuth().api.getSession({ headers: await headers() });
+  // Erst die Anfrage lesen, dann die Anmeldung erzeugen (sonst greift der Build auf die Datenbank zu).
+  const kopf = await headers();
+  const sitzung = await getAuth().api.getSession({ headers: kopf });
   if (!sitzung || !darfBereich(sitzung.user, "intern")) return Response.json({ fehler: "Nicht angemeldet." }, { status: 401 });
 
   const formData = await request.formData().catch(() => null);

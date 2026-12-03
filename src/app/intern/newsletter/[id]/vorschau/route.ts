@@ -8,7 +8,9 @@ import { darfBereich } from "@/lib/rollen";
 
 // HTML-Vorschau für den Editor (im iframe).
 export async function GET(_request: Request, ctx: RouteContext<"/intern/newsletter/[id]/vorschau">) {
-  const sitzung = await getAuth().api.getSession({ headers: await headers() });
+  // Erst die Anfrage lesen, dann die Anmeldung erzeugen (sonst greift der Build auf die Datenbank zu).
+  const kopf = await headers();
+  const sitzung = await getAuth().api.getSession({ headers: kopf });
   if (!sitzung || !darfBereich(sitzung.user, "intern")) return new Response("Nicht angemeldet.", { status: 401 });
 
   const { id } = await ctx.params;

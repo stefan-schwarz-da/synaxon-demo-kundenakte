@@ -46,6 +46,8 @@ async function Kopf() {
 }
 
 async function Inhalt() {
+  // Zuerst die Anmeldung prüfen: Danach erst darf irgendetwas die Datenbank anfassen.
+  await requireMitarbeiter();
   const [zahlen, termine, importe, offen, empfaenger] = await Promise.all([
     kundenKennzahlen(),
     alleVertraege({ tage: 90 }),

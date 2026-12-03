@@ -10,7 +10,9 @@ import { darfBereich } from "@/lib/rollen";
 // ihres eigenen Kunden, die im Portal freigegeben sind (und, falls sie an
 // einem Vertrag hängen, nur wenn auch der Vertrag im Portal sichtbar ist).
 export async function GET(request: Request, ctx: RouteContext<"/api/dokumente/[id]">) {
-  const sitzung = await getAuth().api.getSession({ headers: await headers() });
+  // Erst die Anfrage lesen, dann die Anmeldung erzeugen (sonst greift der Build auf die Datenbank zu).
+  const kopf = await headers();
+  const sitzung = await getAuth().api.getSession({ headers: kopf });
   if (!sitzung) return new Response("Nicht angemeldet.", { status: 401 });
 
   const { id } = await ctx.params;

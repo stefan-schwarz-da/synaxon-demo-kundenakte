@@ -9,7 +9,9 @@ import { darfBereich } from "@/lib/rollen";
 // Export der Änderungen eines Monats für das Rechnungsprogramm.
 // ?format=xlsx (Standard) oder ?format=csv, optional &offen=1 für nur offene.
 export async function GET(request: Request, ctx: RouteContext<"/api/lizenzen/[id]/export">) {
-  const sitzung = await getAuth().api.getSession({ headers: await headers() });
+  // Erst die Anfrage lesen, dann die Anmeldung erzeugen (sonst greift der Build auf die Datenbank zu).
+  const anfrageKopf = await headers();
+  const sitzung = await getAuth().api.getSession({ headers: anfrageKopf });
   if (!sitzung || !darfBereich(sitzung.user, "intern")) return new Response("Nicht angemeldet.", { status: 401 });
 
   const { id } = await ctx.params;

@@ -9,7 +9,11 @@ import { darfBereich, startseiteFuer } from "@/lib/rollen";
  * einmal aus der Datenbank gelesen, egal wie oft sie abgefragt wird.
  */
 export const getSitzung = cache(async () => {
-  return getAuth().api.getSession({ headers: await headers() });
+  // Reihenfolge wichtig: Erst headers() abwarten. Damit weiß Next, dass die
+  // Seite zur Laufzeit gerendert wird, und erst danach entsteht die Anmeldung
+  // mit Datenbankverbindung. Andersherum öffnet schon der Build die Datenbank.
+  const kopf = await headers();
+  return getAuth().api.getSession({ headers: kopf });
 });
 
 /**

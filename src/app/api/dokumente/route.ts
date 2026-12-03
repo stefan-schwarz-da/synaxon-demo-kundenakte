@@ -8,7 +8,9 @@ import { darfBereich } from "@/lib/rollen";
 // Hochladen von Dokumenten (nur Mitarbeiter). Als Route Handler statt Server
 // Action, weil Server Actions standardmäßig auf 1 MB begrenzt sind.
 export async function POST(request: Request) {
-  const sitzung = await getAuth().api.getSession({ headers: await headers() });
+  // Erst die Anfrage lesen, dann die Anmeldung erzeugen (sonst greift der Build auf die Datenbank zu).
+  const kopf = await headers();
+  const sitzung = await getAuth().api.getSession({ headers: kopf });
   if (!sitzung || !darfBereich(sitzung.user, "intern")) {
     return Response.json({ fehler: "Nicht angemeldet." }, { status: 401 });
   }
