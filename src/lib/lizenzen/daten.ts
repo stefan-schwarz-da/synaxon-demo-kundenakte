@@ -1,3 +1,5 @@
+import type { BestandsEintrag } from "@/lib/csp/bestand";
+import { effektiverBestand } from "@/lib/csp/import";
 import { getDb } from "@/lib/db";
 import { requireMitarbeiter } from "@/lib/sitzung";
 
@@ -64,11 +66,18 @@ export async function importMitAenderungen(importId: string, nurOffene: boolean)
   return { lizenzimport, gruppen: sortiert, gesamt, erledigt };
 }
 
-/** Aktueller Lizenzbestand eines Kunden (letzter Import je Lieferant) mit den Änderungen dieses Imports. */
+/**
+ * Aktueller Lizenzbestand eines Kunden: je Lieferant der Bestand am Ende des
+ * letzten importierten Monats, inklusive fortgeschriebener Jahresverträge, dazu
+ * die Änderungen dieses Imports. Prüft selbst keine Rechte: Aufrufer (Kundenakte
+ * mit requireMitarbeiter, Portal mit requireKunde) müssen das vorher tun.
+ */
 export async function lizenzbestandVonKunde(kundeId: string) {
   const db = getDb();
   const konten = await db.lizenzkonto.findMany({ where: { kundeId }, select: { id: true, lieferant: true, externeId: true, externerName: true } });
-  if (konten.length === 0) return { konten, importe: [] as { id: string; abrechnungsmonat: string; lieferant: string }[], positionen: [], aenderungen: [] };
+  if (konten.length === 0) {
+    return { konten, importe: [] as { id: string; abrechnungsmonat: string; lieferant: string }[], positionen: [] as BestandsEintrag[], aenderungen: [] };
+  }
 
   const lieferanten = [...new Set(konten.map((k) => k.lieferant))];
   const importe = (
@@ -79,11 +88,14 @@ export async function lizenzbestandVonKunde(kundeId: string) {
     )
   ).filter((i): i is NonNullable<typeof i> => i !== null);
 
-  const importIds = importe.map((i) => i.id);
-  const kontoIds = konten.map((k) => k.id);
-  const [positionen, aenderungen] = await Promise.all([
-    db.lizenzposition.findMany({ where: { importId: { in: importIds }, kontoId: { in: kontoIds } }, orderBy: { bezeichnung: "asc" } }),
-    db.lizenzaenderung.findMany({ where: { importId: { in: importIds }, kontoId: { in: kontoIds } }, orderBy: { bezeichnung: "asc" } }),
-  ]);
+  const kontoIds = new Set(konten.map((k) => k.id));
+  const positionen = (await Promise.all(importe.map((i) => effektiverBestand(i.lieferant, i.abrechnungsmonat))))
+    .flat()
+    .filter((p) => kontoIds.has(p.kontoId))
+    .sort((a, b) => a.bezeichnung.localeCompare(b.bezeichnung));
+  const aenderungen = await db.lizenzaenderung.findMany({
+    where: { importId: { in: importe.map((i) => i.id) }, kontoId: { in: [...kontoIds] } },
+    orderBy: { bezeichnung: "asc" },
+  });
   return { konten, importe, positionen, aenderungen };
 }

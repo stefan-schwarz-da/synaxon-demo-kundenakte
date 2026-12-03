@@ -343,7 +343,7 @@ function Lizenzen({ daten }: { daten: Awaited<ReturnType<typeof lizenzbestandVon
               <TableRow>
                 <TableHead>Produkt</TableHead>
                 <TableHead className="text-right">Menge</TableHead>
-                <TableHead className="text-right">EK je Einheit</TableHead>
+                <TableHead className="text-right">EK je Einheit / Monat</TableHead>
                 <TableHead>Veränderung zum Vormonat</TableHead>
               </TableRow>
             </TableHeader>
@@ -351,13 +351,17 @@ function Lizenzen({ daten }: { daten: Awaited<ReturnType<typeof lizenzbestandVon
               {daten.positionen.map((p) => {
                 const a = aenderungJeArtikel.get(`${p.kontoId}|${p.artikel}`);
                 return (
-                  <TableRow key={p.id}>
+                  <TableRow key={`${p.kontoId}|${p.artikel}`}>
                     <TableCell>
                       <span className="font-semibold">{p.bezeichnung}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {p.artikel}
-                        {p.quellZeilen > 1 ? " · anteilige Abrechnung im Monat" : ""}
-                      </span>
+                      {p.artikel !== p.bezeichnung && p.artikel.length <= 40 ? (
+                        <span className="block text-xs text-muted-foreground">{p.artikel}</span>
+                      ) : null}
+                      {p.fortgeschrieben ? (
+                        <span className="block text-xs text-marke-blau">
+                          läuft weiter: abgerechnet {monatsname(p.monat)}, Laufzeit bis {datum(p.gueltigBis)}
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-right font-bold tabular-nums">{zahl(p.menge)}</TableCell>
                     <TableCell className="text-right tabular-nums">{euro(p.einkaufspreis)}</TableCell>
@@ -380,7 +384,7 @@ function Lizenzen({ daten }: { daten: Awaited<ReturnType<typeof lizenzbestandVon
                 <TableRow key={a.id} className="text-muted-foreground">
                   <TableCell>
                     <s>{a.bezeichnung}</s>
-                    <span className="block text-xs">{a.artikel}</span>
+                    {a.artikel !== a.bezeichnung && a.artikel.length <= 40 ? <span className="block text-xs">{a.artikel}</span> : null}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">0</TableCell>
                   <TableCell className="text-right tabular-nums">{euro(a.preisAlt)}</TableCell>

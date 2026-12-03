@@ -11,7 +11,7 @@ Webanwendung für das Systemhaus: Kunden und Ansprechpartner, Verträge mit Fris
 | **Ansprechpartner** | Hauptkontakt, Portalzugang einladen/entfernen, Newsletter-Einwilligung |
 | **Verträge** | Laufzeit, Verlängerung, Kündigungsfrist (Tage/Wochen/Monate), berechneter nächster Kündigungstermin, Übersicht aller Termine, Sammelmail ans Team 90/30/14/7/1/0 Tage vorher |
 | **Dokumente** | Upload (PDF, Bilder, Office, max. 25 MB) an Kunde oder Vertrag, Freigabe fürs Portal, Download nur über geprüfte Route |
-| **Lizenzen (CSP)** | Import der Wortmann-Abrechnung (CSV/XLSX) mit Spaltenerkennung, Kundenzuordnung, Vergleich zum Vormonat (neu/mehr/weniger/entfallen/Preis), Abhaken „abgerechnet“, Export Excel/CSV |
+| **Lizenzen (CSP)** | Import der Abrechnung von ALSO oder Wortmann (CSV/XLSX) mit Lieferanten- und Spaltenerkennung, Monatspreisen und Fortschreibung von Jahresverträgen, Kundenzuordnung, Vergleich zum Vormonat (neu/mehr/weniger/entfallen/Preis), Abhaken „abgerechnet“, Export Excel/CSV |
 | **Kundenportal** | Verträge, Lizenzbestand mit Veränderung (ohne Preise), freigegebene Dokumente, Passwort ändern |
 | **Newsletter** | Editor mit Live-Vorschau, Outlook-taugliche HTML-Mail, Testmail, gedrosselter Versand, Double-Opt-in, Ein-Klick-Abmeldung, Webversion |
 | **Verwaltung** | Zugänge, Mailstatus mit Testmail, Protokoll aller wichtigen Vorgänge |
@@ -75,14 +75,19 @@ Im Serverprozess laufen jede Minute (`src/instrumentation.ts`, `src/lib/hintergr
 
 Mit `HINTERGRUND_AUFGABEN=aus` abschaltbar; dann per `POST /api/cron/newsletter` bzw. `/api/cron/erinnerungen` mit `Authorization: Bearer <CRON_SECRET>` auslösen.
 
-## Lizenzimport (Wortmann CSP)
+## Lizenzimport (ALSO, Wortmann)
 
-Es lag noch keine echte Abrechnungsdatei vor. Die Spaltenerkennung (`src/lib/csp/profile.ts`) kennt deshalb die üblichen deutschen und englischen Spaltennamen; beim Import lässt sich jede Zuordnung anpassen, und sie wird für den nächsten Import gemerkt.
+Der Lieferant wird an den Spalten erkannt und lässt sich im Assistenten umstellen. Zuordnung und Preiseinheit werden je Lieferant für den nächsten Import gemerkt (`src/lib/csp/profile.ts`).
 
+- **ALSO Cloud Marketplace** (Microsoft 365, Sophos u. a.): feste Spaltenzuordnung (`AccountId`, `PriceableItemDescription`, `Units`, `CostOfUnit`, `Costs`, `StartDate`, `EndDate`). Beträge stehen in **1/10.000 Euro** (`606000` = 60,60 €). Produktnamen werden gekürzt („Microsoft 365 Business Basic (1 Monat Laufzeit, monatlich)“). Eine `VendorReference` kann mehrere Produkte tragen, deshalb ist der Produktname der Schlüssel.
+- **Wortmann (CSP)**: Es lag noch keine echte Datei vor. Die Spaltenerkennung kennt die üblichen deutschen und englischen Spaltennamen, jede Zuordnung lässt sich anpassen.
 - **Schlüssel** ist Kunden-ID beim Lieferanten + Artikel. Jede Kunden-ID wird einmal einem Kunden zugeordnet (`/intern/lizenzen/zuordnung`).
-- **Anteilige Zeilen**: Gibt es eine Spalte „Zeitraum bis“, zählt der Bestand am Monatsende (Zeilen mit dem spätesten Enddatum, also Grundzeile plus Zu- und Abbuchungen ab Monatsmitte). Ohne Datumsspalte wird summiert.
-- **Vergleich** immer gegen den Import des Vormonats. Der erste Monat ist der Ausgangsbestand.
-- **Bitte beim ersten echten Import prüfen**: Spaltenzuordnung, Monatsvorschlag und die Summen gegen die bisherige Handabrechnung.
+- **Anteilige Zeilen**: Gibt es eine Spalte „Zeitraum bis“, zählt der Bestand am Monatsende (Zeilen mit dem spätesten Enddatum). Ein Enddatum am Monatsersten gilt als exklusiv (`01.08.–01.09.` ist ein ganzer Monat). Ohne Datumsspalte wird summiert.
+- **Preise je Monat**: Der EK je Einheit wird auf einen Monat umgerechnet. Jahresvorauszahlung 60,60 € → 5,05 €/Monat, Teilmonate werden tageweise hochgerechnet. Rundungsunterschiede bis 2 % gelten nicht als Preisänderung.
+- **Jahresverträge** erscheinen bei ALSO nur im Monat der Abrechnung. Sie bleiben bis zum Laufzeitende im Bestand („läuft weiter“) und werden in Folgemonaten nicht als „entfallen“ gemeldet. Nach Laufzeitende ohne neue Zeile entfallen sie.
+- **Vergleich** gegen den Bestand des Vormonats, einschließlich fortgeschriebener Jahresverträge. Der erste Monat ist der Ausgangsbestand. Wird ein Monat nachträglich importiert oder gelöscht, werden die Folgemonate neu berechnet.
+- **Bitte beim ersten echten Import prüfen**: die Tabelle „Kontrolle: Das kommt heraus“ im Assistenten und die Summen gegen die bisherige Handabrechnung.
+- Echte Abrechnungsdateien enthalten Einkaufspreise: **nicht ins Repository legen**, es ist öffentlich. Die Tests nutzen erfundene Werte im ALSO-Format (`src/lib/csp/also.test.ts`).
 
 ## Newsletter und Einwilligung
 

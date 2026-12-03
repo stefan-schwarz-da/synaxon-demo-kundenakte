@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
 import { darfBereich } from "@/lib/rollen";
 import { ERLAUBTE_ENDUNGEN, MAX_DATEIGROESSE } from "./einlesen";
-import { LIEFERANTEN, type Lieferant } from "./profile";
+import { istLieferant, type Lieferant } from "./profile";
 
 /** Gemeinsame Prüfung für die Import-Endpunkte: angemeldeter Mitarbeiter + gültige Datei. */
 export async function importAnfrageLesen(request: Request) {
@@ -24,8 +24,8 @@ export async function importAnfrageLesen(request: Request) {
   if (!(ERLAUBTE_ENDUNGEN as readonly string[]).includes(endung)) {
     return { fehler: Response.json({ fehler: "Bitte eine CSV- oder Excel-Datei (.xlsx) hochladen." }, { status: 415 }) } as const;
   }
-  const lieferantRoh = String(formData.get("lieferant") ?? "WORTMANN");
-  const lieferant: Lieferant = lieferantRoh in LIEFERANTEN ? (lieferantRoh as Lieferant) : "WORTMANN";
+  const lieferantRoh = formData.get("lieferant");
+  const lieferant: Lieferant = istLieferant(lieferantRoh) ? lieferantRoh : "ALSO";
 
   return {
     sitzung,

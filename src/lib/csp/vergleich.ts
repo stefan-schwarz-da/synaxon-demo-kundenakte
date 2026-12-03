@@ -31,7 +31,15 @@ export type Aenderung = {
   preisNeu: number | null;
 };
 
-const PREIS_TOLERANZ = 0.005;
+/**
+ * Preise gelten als geändert ab 2 % Unterschied (mindestens 1 Cent). Teilmonate
+ * werden auf Monatspreise hochgerechnet; dabei entstehen Rundungsabweichungen
+ * von wenigen Cent, die keine echte Preisänderung sind.
+ */
+function preisGeaendert(alt: number | null, neu: number | null): boolean {
+  if (alt === null || neu === null) return false;
+  return Math.abs(alt - neu) > Math.max(0.01, 0.02 * Math.max(Math.abs(alt), Math.abs(neu)));
+}
 const runden = (zahl: number) => Math.round(zahl * 10_000) / 10_000;
 
 /**
@@ -52,7 +60,7 @@ export function vergleicheMonate(vormonat: Bestand[], aktuell: Bestand[]): Aende
       continue;
     }
     const differenz = runden(n.menge - a.menge);
-    const preisAnders = a.einkaufspreis !== null && n.einkaufspreis !== null && Math.abs(a.einkaufspreis - n.einkaufspreis) > PREIS_TOLERANZ;
+    const preisAnders = preisGeaendert(a.einkaufspreis, n.einkaufspreis);
     if (differenz !== 0 || preisAnders) {
       ergebnis.push({
         ...basis(n),

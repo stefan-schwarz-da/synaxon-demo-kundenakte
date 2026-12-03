@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { aenderungenBerechnen } from "@/lib/csp/import";
+import { aenderungenAbMonatBerechnen } from "@/lib/csp/import";
 import { folgemonat } from "@/lib/csp/werte";
 import { getDb } from "@/lib/db";
 import { monatsname } from "@/lib/format";
@@ -35,9 +35,9 @@ export async function importLoeschen(importId: string): Promise<void> {
   const lizenzimport = await db.lizenzimport.findUnique({ where: { id: importId } });
   if (!lizenzimport) return;
   await db.lizenzimport.delete({ where: { id: importId } });
-  // Der Folgemonat verglich gegen diesen Import und muss neu verglichen werden.
-  const spaeter = await db.lizenzimport.findFirst({ where: { lieferant: lizenzimport.lieferant, abrechnungsmonat: folgemonat(lizenzimport.abrechnungsmonat) } });
-  if (spaeter) await aenderungenBerechnen(spaeter.id);
+  // Spätere Monate verglichen gegen diesen Bestand (auch über fortgeschriebene
+  // Jahresverträge) und müssen neu verglichen werden.
+  await aenderungenAbMonatBerechnen(lizenzimport.lieferant, folgemonat(lizenzimport.abrechnungsmonat));
   await protokollieren(ich, "Lizenzimport gelöscht", `${lizenzimport.dateiname} (${monatsname(lizenzimport.abrechnungsmonat)})`);
   revalidatePath("/intern", "layout");
   redirect("/intern/lizenzen");

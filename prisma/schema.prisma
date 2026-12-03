@@ -292,10 +292,14 @@ model Lizenzposition {
   artikel       String
   bezeichnung   String
   menge         Float
-  /// Einkaufspreis je Einheit, nur intern
+  /// Einkaufspreis je Einheit und Monat, nur intern
   einkaufspreis Float?
   /// Wie viele Zeilen der Datei in diese Position eingeflossen sind
   quellZeilen   Int          @default(1)
+  /// Abgerechneter Zeitraum laut Datei. Reicht gueltigBis über den Monat
+  /// hinaus (Jahresvertrag), bleibt die Position in Folgemonaten im Bestand.
+  gueltigVon    DateTime?
+  gueltigBis    DateTime?
 
   @@unique([importId, kontoId, artikel])
   @@index([kontoId])

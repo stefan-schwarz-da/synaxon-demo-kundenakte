@@ -82,7 +82,7 @@ describe("zuordnungRaten", () => {
   });
 
   it("meldet fehlende Pflichtfelder", () => {
-    expect(fehlendePflichtfelder({ kontoId: "A" }, ["A"])).toEqual(["Artikel / SKU", "Menge"]);
+    expect(fehlendePflichtfelder({ kontoId: "A" }, ["A"])).toEqual(["Artikel / Produkt (Schlüssel)", "Menge"]);
   });
 });
 
@@ -95,7 +95,8 @@ describe("positionenBilden", () => {
         // Grundzeile ganzer Monat: 10 Lizenzen
         { Kd: "100", Name: "Muster GmbH", Art: "M365BP", Bez: "Business Premium", Menge: "10", EK: "18,50", Von: "01.11.2026", Bis: "30.11.2026" },
         // ab 15.11. zwei Lizenzen mehr (anteilig)
-        { Kd: "100", Name: "Muster GmbH", Art: "M365BP", Bez: "Business Premium", Menge: "2", EK: "18,50", Von: "15.11.2026", Bis: "30.11.2026" },
+        // Betrag für den halben Monat; wird auf den Monatspreis hochgerechnet
+        { Kd: "100", Name: "Muster GmbH", Art: "M365BP", Bez: "Business Premium", Menge: "2", EK: "9,25", Von: "15.11.2026", Bis: "30.11.2026" },
         // Exchange: 5 Lizenzen bis 10.11., dann gekündigt
         { Kd: "100", Name: "Muster GmbH", Art: "EXO1", Bez: "Exchange Plan 1", Menge: "5", EK: "3,40", Von: "01.11.2026", Bis: "10.11.2026" },
         { Kd: "100", Name: "Muster GmbH", Art: "EXO1", Bez: "Exchange Plan 1", Menge: "-5", EK: "3,40", Von: "11.11.2026", Bis: "30.11.2026" },
@@ -103,7 +104,7 @@ describe("positionenBilden", () => {
       z,
     );
     expect(ergebnis.positionen).toEqual([
-      { kontoId: "100", kontoName: "Muster GmbH", artikel: "M365BP", bezeichnung: "Business Premium", menge: 12, einkaufspreis: 18.5, quellZeilen: 2 },
+      { kontoId: "100", kontoName: "Muster GmbH", artikel: "M365BP", bezeichnung: "Business Premium", menge: 12, einkaufspreis: 18.5, quellZeilen: 2, gueltigVon: datumLesen("01.11.2026"), gueltigBis: datumLesen("30.11.2026") },
     ]);
     expect(ergebnis.mehrzeilig).toBe(2);
     expect(ergebnis.monatVorschlag).toBe("2026-11");
@@ -121,7 +122,7 @@ describe("positionenBilden", () => {
       ohneDatum,
       "csp_2026-10.csv",
     );
-    expect(ergebnis.positionen).toEqual([{ kontoId: "200", kontoName: null, artikel: "TEAMS", bezeichnung: "TEAMS", menge: 4, einkaufspreis: 10, quellZeilen: 2 }]);
+    expect(ergebnis.positionen).toEqual([{ kontoId: "200", kontoName: null, artikel: "TEAMS", bezeichnung: "TEAMS", menge: 4, einkaufspreis: 10, quellZeilen: 2, gueltigVon: null, gueltigBis: null }]);
     expect(ergebnis.uebersprungen).toBe(2);
     expect(ergebnis.monatVorschlag).toBe("2026-10");
   });

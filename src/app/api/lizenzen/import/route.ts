@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       lieferant: anfrage.lieferant,
       monat: String(anfrage.formData.get("monat") ?? ""),
       zuordnung,
+      preisTeiler: anfrage.formData.get("preisTeiler"),
       ersetzen: anfrage.formData.get("ersetzen") === "on",
       benutzer: anfrage.sitzung.user,
     });
