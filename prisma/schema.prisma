@@ -1,0 +1,382 @@
+// Datenmodell der Kundenakte.
+// SQLite kennt keine Enums, deshalb sind Rollen, Arten und Status Textfelder.
+// Die erlaubten Werte stehen jeweils in der passenden Datei unter src/lib/.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// --- Anmeldung (Tabellen von Better Auth) ----------------------------------
+
+model User {
+  id               String   @id
+  name             String
+  email            String   @unique
+  emailVerified    Boolean  @default(false)
+  image            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  twoFactorEnabled Boolean? @default(false)
+
+  /// MITARBEITER oder KUNDE
+  rolle             String           @default("KUNDE")
+  /// Nur bei Rolle KUNDE: der Kunde, dessen Daten dieses Konto sehen darf.
+  kundeId           String?
+  kunde             Kunde?           @relation(fields: [kundeId], references: [id], onDelete: Cascade)
+  /// Nur bei Rolle KUNDE: der Ansprechpartner, für den der Zugang angelegt wurde.
+  ansprechpartnerId String?          @unique
+  ansprechpartner   Ansprechpartner? @relation(fields: [ansprechpartnerId], references: [id], onDelete: SetNull)
+
+  sessions    Session[]
+  accounts    Account[]
+  twoFactors  TwoFactor[]
+  einladungen Einladung[]
+
+  @@index([kundeId])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  /// Gehashtes Passwort (nie im Klartext)
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
+}
+
+/// Einladung zum Setzen des Passworts (neue Mitarbeiter und Portalzugänge).
+model Einladung {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 des Tokens aus dem Link. Der Token selbst wird nie gespeichert.
+  tokenHash   String    @unique
+  gueltigBis  DateTime
+  verwendetAm DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// --- Kunden -----------------------------------------------------------------
+
+model Kunde {
+  id           String   @id @default(cuid())
+  kundennummer String   @unique
+  firma        String
+  strasse      String?
+  plz          String?
+  ort          String?
+  telefon      String?
+  email        String?
+  website      String?
+  /// AKTIV, INTERESSENT oder INAKTIV
+  status       String   @default("AKTIV")
+  /// Nur intern sichtbar, nie im Kundenportal.
+  notizen      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ansprechpartner Ansprechpartner[]
+  benutzer        User[]
+  vertraege       Vertrag[]
+  dokumente       Dokument[]
+  lizenzkonten    Lizenzkonto[]
+
+  @@index([firma])
+}
+
+model Ansprechpartner {
+  id           String  @id @default(cuid())
+  kundeId      String
+  kunde        Kunde   @relation(fields: [kundeId], references: [id], onDelete: Cascade)
+  vorname      String?
+  nachname     String
+  funktion     String?
+  email        String?
+  telefon      String?
+  mobil        String?
+  hauptkontakt Boolean @default(false)
+
+  /// KEINE_EINWILLIGUNG, ANGEFRAGT, BESTAETIGT oder ABGEMELDET
+  newsletterStatus   String    @default("KEINE_EINWILLIGUNG")
+  newsletterStatusAm DateTime?
+  /// Zufallswert für Bestätigungs- und Abmeldelinks.
+  newsletterToken    String    @unique @default(cuid())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  portalzugang User?
+  empfaenger   KampagnenEmpfaenger[]
+
+  @@index([kundeId])
+  @@index([newsletterStatus])
+}
+
+// --- Verträge und Dokumente -------------------------------------------------
+
+model Vertrag {
+  id                      String    @id @default(cuid())
+  kundeId                 String
+  kunde                   Kunde     @relation(fields: [kundeId], references: [id], onDelete: Cascade)
+  vertragsart             String
+  titel                   String
+  vertragsnummer          String?
+  leistung                String?
+  beginn                  DateTime
+  /// 0 = unbefristet, jederzeit mit Frist kündbar
+  mindestlaufzeitMonate   Int       @default(12)
+  /// 0 = keine automatische Verlängerung
+  verlaengerungMonate     Int       @default(12)
+  kuendigungsfristWert    Int       @default(3)
+  /// TAGE, WOCHEN oder MONATE
+  kuendigungsfristEinheit String    @default("MONATE")
+  /// AKTIV, GEKUENDIGT oder BEENDET
+  status                  String    @default("AKTIV")
+  gekuendigtZum           DateTime?
+  /// Nur intern sichtbar.
+  notizen                 String?
+  imPortalSichtbar        Boolean   @default(true)
+  /// Zuletzt erinnert: für welchen Stichtag und mit welcher Stufe (Tage vorher)
+  erinnertFuerStichtag    DateTime?
+  erinnertStufe           Int?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  dokumente Dokument[]
+
+  @@index([kundeId])
+  @@index([status])
+}
+
+model Dokument {
+  id               String   @id @default(cuid())
+  kundeId          String
+  kunde            Kunde    @relation(fields: [kundeId], references: [id], onDelete: Cascade)
+  vertragId        String?
+  vertrag          Vertrag? @relation(fields: [vertragId], references: [id], onDelete: SetNull)
+  titel            String
+  dateiname        String
+  mimeTyp          String
+  groesse          Int
+  /// Dateiname im Upload-Verzeichnis (zufällig, ohne Bezug zum Originalnamen).
+  speicherName     String   @unique
+  imPortalSichtbar Boolean  @default(false)
+  hochgeladenVon   String
+  createdAt        DateTime @default(now())
+
+  @@index([kundeId])
+  @@index([vertragId])
+}
+
+// --- Microsoft-Lizenzen (CSP) -------------------------------------------------
+
+/// Ein Kundenkonto beim Lieferanten (z. B. Wortmann-Kundennummer oder Tenant).
+model Lizenzkonto {
+  id           String   @id @default(cuid())
+  lieferant    String
+  externeId    String
+  externerName String?
+  /// null = noch keinem Kunden zugeordnet
+  kundeId      String?
+  kunde        Kunde?   @relation(fields: [kundeId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  positionen  Lizenzposition[]
+  aenderungen Lizenzaenderung[]
+
+  @@unique([lieferant, externeId])
+  @@index([kundeId])
+}
+
+model Lizenzimport {
+  id               String   @id @default(cuid())
+  lieferant        String
+  /// Format JJJJ-MM
+  abrechnungsmonat String
+  dateiname        String
+  pruefsumme       String   @unique
+  zeilenAnzahl     Int
+  /// Gewählte Spaltenzuordnung als JSON
+  spaltenZuordnung String
+  hochgeladenVon   String
+  createdAt        DateTime @default(now())
+
+  zeilen      LizenzimportZeile[]
+  positionen  Lizenzposition[]
+  aenderungen Lizenzaenderung[]
+
+  @@index([lieferant, abrechnungsmonat])
+}
+
+model LizenzimportZeile {
+  id           String       @id @default(cuid())
+  importId     String
+  import       Lizenzimport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  zeilennummer Int
+  /// Unveränderte Zeile als JSON
+  rohdaten     String
+
+  @@index([importId])
+}
+
+/// Lizenzbestand je Konto und Artikel am Monatsende.
+model Lizenzposition {
+  id            String       @id @default(cuid())
+  importId      String
+  import        Lizenzimport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  kontoId       String
+  konto         Lizenzkonto  @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  artikel       String
+  bezeichnung   String
+  menge         Float
+  /// Einkaufspreis je Einheit, nur intern
+  einkaufspreis Float?
+  /// Wie viele Zeilen der Datei in diese Position eingeflossen sind
+  quellZeilen   Int          @default(1)
+
+  @@unique([importId, kontoId, artikel])
+  @@index([kontoId])
+}
+
+model Lizenzaenderung {
+  id             String       @id @default(cuid())
+  importId       String
+  import         Lizenzimport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  kontoId        String
+  konto          Lizenzkonto  @relation(fields: [kontoId], references: [id], onDelete: Cascade)
+  artikel        String
+  bezeichnung    String
+  /// NEU, MEHR, WENIGER, ENTFALLEN oder PREIS
+  art            String
+  mengeAlt       Float
+  mengeNeu       Float
+  differenz      Float
+  preisAlt       Float?
+  preisNeu       Float?
+  abgerechnetAm  DateTime?
+  abgerechnetVon String?
+
+  @@index([importId])
+  @@index([kontoId])
+}
+
+// --- Newsletter -------------------------------------------------------------
+
+model Kampagne {
+  id                 String    @id @default(cuid())
+  betreff            String
+  preheader          String?
+  /// Inhaltsblöcke als JSON (siehe src/lib/newsletter/inhalt.ts)
+  inhalt             String
+  /// ENTWURF, WARTESCHLANGE oder VERSENDET
+  status             String    @default("ENTWURF")
+  erstelltVon        String
+  versandGestartetAm DateTime?
+  versendetAm        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  empfaenger KampagnenEmpfaenger[]
+}
+
+model KampagnenEmpfaenger {
+  id                String           @id @default(cuid())
+  kampagneId        String
+  kampagne          Kampagne         @relation(fields: [kampagneId], references: [id], onDelete: Cascade)
+  ansprechpartnerId String?
+  ansprechpartner   Ansprechpartner? @relation(fields: [ansprechpartnerId], references: [id], onDelete: SetNull)
+  email             String
+  vorname           String?
+  /// WARTET, GESENDET, FEHLER oder UEBERSPRUNGEN
+  status            String           @default("WARTET")
+  fehler            String?
+  versuche          Int              @default(0)
+  gesendetAm        DateTime?
+
+  @@unique([kampagneId, email])
+  @@index([status])
+}
+
+// --- System -----------------------------------------------------------------
+
+/// Kleine Schlüssel-Wert-Ablage, z. B. für gemerkte Spaltenzuordnungen.
+model Einstellung {
+  schluessel String   @id
+  wert       String
+  updatedAt  DateTime @updatedAt
+}
+
+/// Protokoll wichtiger Vorgänge (Importe, Abrechnung, Dokumentabrufe, Versand).
+model Protokoll {
+  id         String   @id @default(cuid())
+  zeit       DateTime @default(now())
+  benutzerId String?
+  benutzer   String
+  aktion     String
+  details    String?
+
+  @@index([zeit])
+}

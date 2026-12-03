@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design nach pc-mentor.de:
+ *   Blau   #1F79BB (Überschriften, Links, Flächen), dunkler #146BAB (Schaltflächen)
+ *   Navy   #0E2258
+ *   Gelb   #FEC42D (Akzent), Orange #FF9E00
+ *   Grün   #36AC5E (Erfolg, Handlungsaufforderung)
+ *   Text   #232323
+ *   Schrift: Quicksand für Überschriften, Nunito für Fließtext. Eckige Schaltflächen.
+ */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-nunito);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-quicksand);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-marke-blau: var(--marke-blau);
+  --color-marke-blau-dunkel: var(--marke-blau-dunkel);
+  --color-marke-navy: var(--marke-navy);
+  --color-marke-gelb: var(--marke-gelb);
+  --color-marke-orange: var(--marke-orange);
+  --color-marke-gruen: var(--marke-gruen);
+  --color-marke-hell: var(--marke-hell);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --marke-blau: #1f79bb;
+  --marke-blau-dunkel: #146bab;
+  --marke-navy: #0e2258;
+  --marke-gelb: #fec42d;
+  --marke-orange: #ff9e00;
+  --marke-gruen: #36ac5e;
+  --marke-hell: #f3f7fb;
+
+  --background: #ffffff;
+  --foreground: #232323;
+  --card: #ffffff;
+  --card-foreground: #232323;
+  --popover: #ffffff;
+  --popover-foreground: #232323;
+  --primary: var(--marke-blau-dunkel);
+  --primary-foreground: #ffffff;
+  --secondary: #e8f1f8;
+  --secondary-foreground: var(--marke-navy);
+  --muted: #f3f6f9;
+  --muted-foreground: #5f6b76;
+  --accent: #e8f1f8;
+  --accent-foreground: var(--marke-navy);
+  --destructive: #c62828;
+  --border: #dde3ea;
+  --input: #c9d3dd;
+  --ring: var(--marke-blau);
+  --radius: 0.2rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    color: var(--marke-blau);
+  }
+}
