@@ -61,12 +61,18 @@ COPY --chown=node:node prisma7.config.ts /migrate/prisma7.config.ts
 # Deployment verloren.
 RUN mkdir -p /data/uploads /data/mails && chown -R node:node /data
 
-USER node
+# Startskript: richtet die Rechte auf /data ein, spielt Migrationen ein und
+# startet den Server als Benutzer "node". Der Container startet deshalb als
+# root; die Anwendung selbst läuft nicht als root. Zeilenenden vorsichtshalber
+# auf Unix umstellen, falls das Repository unter Windows ausgecheckt wurde.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod 755 /usr/local/bin/docker-entrypoint.sh
+
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+# Großzügige Startzeit: Beim ersten Start legt die Migration die Datenbank an.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# Erst Migrationen einspielen, dann den Server starten. Schlägt die Migration
-# fehl, startet der Container nicht und Coolify behält die alte Version.
-CMD ["sh", "-c", "cd /migrate && ./node_modules/.bin/prisma migrate deploy && cd /app && exec node server.js"]
+# Schlägt die Migration fehl, startet der Container nicht und Coolify behält die alte Version.
+CMD ["/usr/local/bin/docker-entrypoint.sh"]
